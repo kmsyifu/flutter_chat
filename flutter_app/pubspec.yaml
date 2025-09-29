@@ -24,6 +24,11 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^2.0.3
 
+dependency_overrides:
+  flutter_webrtc: ^1.0.14
+  web: ^1.0.0
+  web_socket_channel: ^3.0.0
+
 flutter:
   uses-material-design: true
 

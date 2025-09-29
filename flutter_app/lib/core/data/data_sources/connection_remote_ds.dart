@@ -2,15 +2,17 @@
 
 
 import 'package:askless/index.dart';
+import 'package:flutter/foundation.dart';
 
 class ConnectionRemoteDS {
-  final String serverUrl = "ws://192.168.0.8:3000"; // TODO: Replace with your websocket server URL here (e.g. IPv4)
+  final String serverUrl = "ws://10.0.6.40:3000"; // Askless server IP
 
   void start({required OnAutoReauthenticationFails onAutoReauthenticationFails}) {
     AsklessClient.instance.start(
       serverUrl: serverUrl,
-      debugLogs: false,
-      getWebRTCParams: (userId) => Future.value(
+      debugLogs: true,
+      // Disable WebRTC for web platform to avoid compilation issues
+      getWebRTCParams: kIsWeb ? null : (userId) => Future.value(
           WebRTCParams(configuration: {
             'iceServers': [
               {

@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:askless/index.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_chat_app_with_mysql/core/utils/snackbar.dart';
 import 'package:flutter_chat_app_with_mysql/core/widgets/stopwatch/stopwatch_controller.dart';
 import 'package:flutter_chat_app_with_mysql/core/widgets/stopwatch/stopwatch_widget.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../../../core/widgets/center_content_widget.dart';
+
+// Only import WebRTC on non-web platforms
+import 'package:flutter_webrtc/flutter_webrtc.dart' if (dart.library.html) 'webrtc_web.dart';
 
 /// You may ask why did I choose to not create subfolders (repository, datasource, etc)
 /// That's a good question, the reason is that I want to show you how Askless can simplify webrtc and websockets
@@ -34,7 +37,7 @@ class CallScreen extends StatefulWidget {
   const CallScreen({super.key});
 
   @override
-  State<CallScreen> createState() => _CallScreenState();
+  State<CallScreen> createState() => kIsWeb ? _WebCallScreenState() : _CallScreenState();
 }
 
 class _CallScreenState extends State<CallScreen> {
@@ -123,11 +126,18 @@ class _CallScreenState extends State<CallScreen> {
                               iconData: Icons.call,
                               backgroundColor: Colors.green[800],
                               onTap: () {
-                                if (localUserStream == null) {
-                                  print("localUserStream is null");
+                                if (kIsWeb) {
+                                  // Web platform: Mock call acceptance
+                                  setState(() {
+                                    callStatus = CallStatus.callRunning;
+                                  });
                                   return;
                                 }
-                                args.receivingCall!.acceptCall(localStream: localUserStream!)
+                                if (localUserStream == null || kIsWeb) {
+                                  print("localUserStream is null or on web platform");
+                                  return;
+                                }
+                                args.receivingCall!.acceptCall(localStream: localUserStream as dynamic)
                                     .then((AcceptingCallResult result) {
                                   print("call accepted by me: ${result.liveCall != null}");
                                   if (result.success){
@@ -188,6 +198,14 @@ class _CallScreenState extends State<CallScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
+        if (kIsWeb) {
+          // Web platform: Show placeholder instead of actual WebRTC
+          setState(() {
+            callStatus = CallStatus.callRunning;
+          });
+          return;
+        }
+
         final localUserStream = await navigator.mediaDevices.getUserMedia({ 'audio': true, });
         if (args.videoCall) {
           // https://stackoverflow.com/a/73647944/4508758
@@ -201,7 +219,7 @@ class _CallScreenState extends State<CallScreen> {
             callStatus = CallStatus.requestingCall;
             callInstance = AsklessClient.instance.requestCallToUser(
               userId: args.remoteUserId,
-              localStream: localUserStream,
+              localStream: localUserStream as dynamic,
               additionalData: {
                 "videoCall": args.videoCall,
               },
@@ -493,4 +511,57 @@ class VideoCallContent extends StatelessWidget {
 
 enum CallStatus {
   requestingCall, receivingCall, callRunning, closed
+}
+
+// Web version without WebRTC functionality
+class _WebCallScreenState extends State<CallScreen> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Video Call'),
+        backgroundColor: Colors.indigo[900],
+        foregroundColor: Colors.white,
+      ),
+      body: CenterContentWidget(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.video_call_outlined,
+              size: 100,
+              color: Colors.grey[400],
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Video and Audio Calls',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[700],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Not supported on web platform',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey[600],
+              ),
+            ),
+            const SizedBox(height: 30),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.indigo[900],
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
+              ),
+              child: const Text('Back to Chat'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
